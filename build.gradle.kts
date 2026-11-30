@@ -10,6 +10,9 @@ subprojects {
     group = "com.timedeal"
     version = "0.0.1-SNAPSHOT"
 
+    // Docker Engine 29+는 API 1.40 미만을 거부한다. Boot 기본값 1.21.3은 API 1.32로 접속해 실패하므로 올린다.
+    extra["testcontainers.version"] = "1.21.4"
+
     extensions.configure<JavaPluginExtension> {
         toolchain {
             languageVersion = JavaLanguageVersion.of(21)
