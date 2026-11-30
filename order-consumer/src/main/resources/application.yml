@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: order-consumer
+  datasource:
+    url: jdbc:mysql://localhost:3306/timedeal
+    username: timedeal
+    password: timedeal
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
