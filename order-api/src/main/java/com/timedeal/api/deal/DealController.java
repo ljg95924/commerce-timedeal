@@ -31,4 +31,9 @@ public class DealController {
     public DealResponse get(@PathVariable long id) {
         return DealResponse.from(dealService.get(id));
     }
+
+    @GetMapping("/{id}/stats")
+    public DealStatsResponse stats(@PathVariable long id) {
+        return dealService.stats(id);
+    }
 }

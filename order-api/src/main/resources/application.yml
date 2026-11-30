@@ -16,3 +16,6 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+
+timedeal:
+  stock-strategy: db

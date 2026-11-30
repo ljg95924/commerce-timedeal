@@ -2,6 +2,7 @@ package com.timedeal.api.deal;
 
 import com.timedeal.api.support.ErrorCode;
 import com.timedeal.api.support.TimedealException;
+import com.timedeal.common.order.OrderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -9,9 +10,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class DealService {
 
     private final DealRepository dealRepository;
+    private final OrderRepository orderRepository;
 
-    public DealService(DealRepository dealRepository) {
+    public DealService(DealRepository dealRepository, OrderRepository orderRepository) {
         this.dealRepository = dealRepository;
+        this.orderRepository = orderRepository;
     }
 
     @Transactional
@@ -24,5 +27,12 @@ public class DealService {
     public Deal get(long id) {
         return dealRepository.findById(id)
                 .orElseThrow(() -> new TimedealException(ErrorCode.DEAL_NOT_FOUND));
+    }
+
+    @Transactional(readOnly = true)
+    public DealStatsResponse stats(long id) {
+        Deal deal = get(id);
+        return new DealStatsResponse(deal.getTotalQuantity(), deal.getRemainingQuantity(),
+                orderRepository.countByDealId(id), orderRepository.countDuplicateUsers(id));
     }
 }
