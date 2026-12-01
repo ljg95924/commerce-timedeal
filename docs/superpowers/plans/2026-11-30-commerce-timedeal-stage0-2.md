@@ -16,7 +16,7 @@
 - 인프라는 `infra/docker-compose.yml` 하나로 실행: `mysql:8.4`, `redis:7.4`, `apache/kafka:3.9.0`(KRaft, 브로커 1대)
 - 인증 없음. 사용자는 요청 헤더 `X-User-Id`(양의 정수)로 식별
 - 규칙: 1인 1딜 1개(확정 기준), `now >= startAt`부터 주문 가능, 재고 0이면 즉시 품절 응답
-- k6 공통 시나리오(모든 단계 동일): 재고 100, 사용자 3,000명, 총 5,000건 요청(`userId = (iteration % 3000) + 1`)
+- k6 공통 시나리오(모든 단계 동일): 재고 100, 사용자 3,000명, 총 5,000건 요청(`userId = floor(iteration × 3000 / 5000) + 1`, 같은 사용자의 요청이 연속으로 붙어 동시에 들어가게 한다)
 - 통합 테스트는 Testcontainers로 실제 MySQL/Redis/Kafka 사용
 - 커밋 메시지는 한국어로 기능을 설명한다
 - 에러 응답 형식: `{"code": "<CODE>", "message": "<설명>"}`. 코드와 상태: `DEAL_NOT_FOUND`(404), `NOT_STARTED`(400), `SOLD_OUT`(409), `ALREADY_PURCHASED`(409), `INVALID_USER`(400), `ORDER_NOT_FOUND`(404), `PUBLISH_FAILED`(503)
@@ -164,7 +164,7 @@ void 잘못된_사용자ID는_400(String header) { // 헤더 누락 케이스 �
 - Consumes: `POST /deals`, `POST /deals/{id}/orders`, `GET /deals/{id}/stats`
 - Produces: `k6 run -e BASE_URL=http://localhost:8080 loadtest/scenario.js` — setup에서 재고 100, `startAt=now`인 딜 생성 → `shared-iterations` executor로 5,000 iterations, VU 200 → teardown에서 stats를 출력
 
-- [ ] **Step 1:** `scenario.js` 작성. userId는 `(exec.scenario.iterationInTest % 3000) + 1`. 응답 코드별 카운터(201/202, 409 SOLD_OUT, 409 ALREADY_PURCHASED, 5xx) 출력
+- [ ] **Step 1:** `scenario.js` 작성. userId는 `Math.floor(iterationInTest * 3000 / 5000) + 1`. 응답 코드별 카운터(201/202, 409 SOLD_OUT, 409 ALREADY_PURCHASED, 5xx) 출력
 - [ ] **Step 2:** `db`, `db-pessimistic` 각각 실행해서 teardown 출력과 k6 요약(http_reqs/s, p95)을 확인한다. 기대: `db`는 orderCount > 100 또는 duplicateUserCount > 0, `db-pessimistic`은 orderCount == 100
 - [ ] **Step 3:** README에 0단계 표 작성 (방식 / 초과판매 건수 / 중복 사용자 수 / TPS / p95) + 측정 환경(CPU, 메모리, 실행 횟수 3회 평균)
 - [ ] **Step 4:** 커밋 `0단계 부하 테스트 시나리오와 측정 결과 기록` → `git tag stage-0`
