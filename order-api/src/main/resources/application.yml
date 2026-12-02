@@ -8,6 +8,10 @@ spring:
     url: jdbc:mysql://localhost:3306/timedeal
     username: timedeal
     password: timedeal
+  data:
+    redis:
+      host: localhost
+      port: 6379
   jpa:
     hibernate:
       ddl-auto: update
