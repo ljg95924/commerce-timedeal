@@ -45,4 +45,14 @@ public class DbStockStrategy implements StockStrategy {
         deal.decreaseQuantity();
         return PurchaseResult.SUCCESS;
     }
+
+    /** 재고 원본이 DB의 Deal.remainingQuantity라 따로 준비할 것이 없다. */
+    @Override
+    public void initialize(Deal deal) {
+    }
+
+    /** 차감이 주문 저장과 같은 DB 트랜잭션에서 일어나므로, 저장이 실패하면 롤백으로 함께 되돌아간다. */
+    @Override
+    public void restore(long dealId, long userId) {
+    }
 }
