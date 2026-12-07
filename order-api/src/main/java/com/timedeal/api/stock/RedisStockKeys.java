@@ -24,4 +24,9 @@ public final class RedisStockKeys {
     public static String startAt(long dealId) {
         return "deal:{" + dealId + "}:startAt";
     }
+
+    /** 분산락 (redis-lock 전략). 락은 재고 키들과 따로 잡혀도 되므로 해시 태그가 꼭 필요하진 않지만 형식을 맞췄다. */
+    public static String lock(long dealId) {
+        return "lock:deal:{" + dealId + "}";
+    }
 }
