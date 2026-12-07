@@ -52,6 +52,11 @@ public class RedisLuaStockStrategy implements StockStrategy {
     }
 
     @Override
+    public int remainingQuantity(Deal deal) {
+        return Integer.parseInt(redis.opsForValue().get(RedisStockKeys.stock(deal.getId())));
+    }
+
+    @Override
     public void restore(long dealId, long userId) {
         redis.execute(RESTORE,
                 List.of(RedisStockKeys.stock(dealId), RedisStockKeys.buyers(dealId)),

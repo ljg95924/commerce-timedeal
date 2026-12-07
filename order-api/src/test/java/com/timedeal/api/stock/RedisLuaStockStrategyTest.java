@@ -190,6 +190,16 @@ class RedisLuaStockStrategyTest {
         assertThat(redis.opsForSet().isMember(RedisStockKeys.buyers(dealId), String.valueOf(userId))).isFalse();
     }
 
+    @Test
+    void 조회와_통계의_남은재고는_Redis_값() {
+        long dealId = createDeal(100);
+        orderService.order(dealId, 1);
+
+        // DB의 remainingQuantity는 100 그대로지만, 원본인 Redis 값(99)이 보여야 한다.
+        assertThat(dealService.get(dealId).remainingQuantity()).isEqualTo(99);
+        assertThat(dealService.stats(dealId).remainingQuantity()).isEqualTo(99);
+    }
+
     /** DealService로 만들어야 DB 저장과 Redis 키 초기화가 함께 일어난다. */
     private long createDeal(int quantity) {
         return dealService.create(new CreateDealRequest("한정판", 10000, quantity, START_AT));

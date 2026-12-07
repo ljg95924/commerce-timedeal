@@ -29,7 +29,7 @@ public class DealController {
 
     @GetMapping("/{id}")
     public DealResponse get(@PathVariable long id) {
-        return DealResponse.from(dealService.get(id));
+        return dealService.get(id);
     }
 
     @GetMapping("/{id}/stats")

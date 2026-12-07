@@ -16,6 +16,9 @@ public interface StockStrategy {
     /** 딜을 만든 직후 호출된다. 재고 원본이 DB 밖에 있는 방식은 여기서 재고를 준비한다. */
     void initialize(Deal deal);
 
+    /** 남은 재고를 원본에서 읽는다. Redis 전략에서 DB의 Deal.remainingQuantity는 처음 값 그대로라 쓰면 안 된다. */
+    int remainingQuantity(Deal deal);
+
     /**
      * tryPurchase가 DB 트랜잭션 밖(Redis)에 남긴 재고·구매자 기록을 되돌린다(재고 +1, 구매자에서 제거).
      * 같은 사용자에 대해 여러 번 호출돼도 재고는 한 번만 늘어나야 한다.

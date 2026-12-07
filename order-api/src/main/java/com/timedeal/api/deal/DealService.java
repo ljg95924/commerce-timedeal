@@ -29,16 +29,22 @@ public class DealService {
         return deal.getId();
     }
 
+    /** 남은 재고는 엔티티가 아니라 전략(재고 원본)에서 읽는다. */
     @Transactional(readOnly = true)
-    public Deal get(long id) {
-        return dealRepository.findById(id)
-                .orElseThrow(() -> new TimedealException(ErrorCode.DEAL_NOT_FOUND));
+    public DealResponse get(long id) {
+        Deal deal = find(id);
+        return DealResponse.from(deal, stockStrategy.remainingQuantity(deal));
     }
 
     @Transactional(readOnly = true)
     public DealStatsResponse stats(long id) {
-        Deal deal = get(id);
-        return new DealStatsResponse(deal.getTotalQuantity(), deal.getRemainingQuantity(),
+        Deal deal = find(id);
+        return new DealStatsResponse(deal.getTotalQuantity(), stockStrategy.remainingQuantity(deal),
                 orderRepository.countByDealId(id), orderRepository.countDuplicateUsers(id));
+    }
+
+    private Deal find(long id) {
+        return dealRepository.findById(id)
+                .orElseThrow(() -> new TimedealException(ErrorCode.DEAL_NOT_FOUND));
     }
 }

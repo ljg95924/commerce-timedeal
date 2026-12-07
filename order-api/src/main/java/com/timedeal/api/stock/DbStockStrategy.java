@@ -51,6 +51,11 @@ public class DbStockStrategy implements StockStrategy {
     public void initialize(Deal deal) {
     }
 
+    @Override
+    public int remainingQuantity(Deal deal) {
+        return deal.getRemainingQuantity();
+    }
+
     /** 차감이 주문 저장과 같은 DB 트랜잭션에서 일어나므로, 저장이 실패하면 롤백으로 함께 되돌아간다. */
     @Override
     public void restore(long dealId, long userId) {
