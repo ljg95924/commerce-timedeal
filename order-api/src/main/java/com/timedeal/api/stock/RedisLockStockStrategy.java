@@ -108,14 +108,15 @@ public class RedisLockStockStrategy implements StockStrategy {
     }
 
     /**
-     * 내가 잡은 락일 때만 푼다. leaseTime이 지나 이미 풀렸거나 다른 요청이 잡았다면 unlock()은 예외를 던진다.
-     * 그 경우는 락 안 작업이 1초를 넘겨 상호 배제가 깨졌을 수 있다는 뜻이라 경고를 남긴다.
+     * 락이 이미 만료됐으면(leaseTime 초과, Redis 시계 점프 등) unlock()이 IllegalMonitorStateException을 던진다.
+     * isHeldByCurrentThread()로 먼저 확인하지 않는다. 확인과 해제 사이에 만료될 수 있기 때문이다(확인 후 실행 경쟁).
+     * 예외를 밖으로 던지지 않는다. 구매 결과는 이미 Redis에 반영됐으므로, 던지면 성공한 구매의 주문이 저장되지 않는다.
      */
     private void release(RLock lock) {
-        if (lock.isHeldByCurrentThread()) {
+        try {
             lock.unlock();
-        } else {
-            log.warn("락 보유 시간({}초)을 넘겼습니다. 상호 배제가 깨졌을 수 있습니다: {}", LEASE_SECONDS, lock.getName());
+        } catch (IllegalMonitorStateException e) {
+            log.warn("락이 해제 전에 만료됐습니다. 상호 배제가 깨졌을 수 있습니다: {}", lock.getName());
         }
     }
 }
