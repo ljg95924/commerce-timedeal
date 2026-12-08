@@ -10,7 +10,7 @@
 brew install k6                      # 처음 한 번
 docker compose -f infra/docker-compose.yml up -d
 
-# 터미널 1: 방식을 골라 앱 실행 (db | db-pessimistic)
+# 터미널 1: 방식을 골라 앱 실행 (db | db-pessimistic | redis-lua | redis-lock)
 ./gradlew :order-api:bootRun --args='--timedeal.stock-strategy=db'
 
 # 터미널 2
