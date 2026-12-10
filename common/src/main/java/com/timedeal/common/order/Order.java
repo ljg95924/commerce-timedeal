@@ -11,7 +11,6 @@ import jakarta.persistence.Transient;
 import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Entity
 @Table(name = "orders")
@@ -42,10 +41,6 @@ public class Order implements Persistable<String> {
         this.userId = userId;
         this.status = status;
         this.createdAt = createdAt;
-    }
-
-    public static Order confirmed(long dealId, long userId, Instant createdAt) {
-        return new Order(UUID.randomUUID().toString(), dealId, userId, OrderStatus.CONFIRMED, createdAt);
     }
 
     @PostLoad

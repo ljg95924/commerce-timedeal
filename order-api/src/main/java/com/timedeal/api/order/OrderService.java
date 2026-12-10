@@ -3,54 +3,59 @@ package com.timedeal.api.order;
 import com.timedeal.api.stock.StockStrategy;
 import com.timedeal.api.support.ErrorCode;
 import com.timedeal.api.support.TimedealException;
-import com.timedeal.common.order.Order;
-import com.timedeal.common.order.OrderRepository;
+import com.timedeal.common.event.OrderRequestedEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.UUID;
 
+/**
+ * 2단계: 주문을 접수만 하고, 확정(결제·DB 저장)은 order-consumer가 Kafka 이벤트를 받아 처리한다.
+ * DB에 쓰지 않으므로 트랜잭션도 DB 커넥션도 쓰지 않는다.
+ */
 @Service
 public class OrderService {
 
+    private static final Logger log = LoggerFactory.getLogger(OrderService.class);
+
     private final StockStrategy stockStrategy;
-    private final OrderRepository orderRepository;
+    private final PendingOrderStore pendingOrderStore;
+    private final OrderPublisher orderPublisher;
     private final Clock clock;
 
-    public OrderService(StockStrategy stockStrategy, OrderRepository orderRepository, Clock clock) {
+    public OrderService(StockStrategy stockStrategy, PendingOrderStore pendingOrderStore,
+                        OrderPublisher orderPublisher, Clock clock) {
         this.stockStrategy = stockStrategy;
-        this.orderRepository = orderRepository;
+        this.pendingOrderStore = pendingOrderStore;
+        this.orderPublisher = orderPublisher;
         this.clock = clock;
     }
 
-    @Transactional
-    public Order order(long dealId, long userId) {
+    /**
+     * Redis 판정 → PENDING 표시 → Kafka 발행 순서로 접수하고 주문 ID를 돌려준다.
+     * PENDING 표시를 발행보다 먼저 한다. 발행 뒤에 하면, 컨슈머가 먼저 확정하고 PENDING을 지운 다음에
+     * 이쪽이 PENDING을 써서 확정된 주문이 계속 PENDING으로 보일 수 있다.
+     * 접수에 실패하면 재고와 PENDING 표시를 되돌린다. 202를 받았는데 확정되지 않는 주문이 생기지 않게 하기 위해서다.
+     */
+    public String order(long dealId, long userId) {
         Instant now = Instant.now(clock);
         PurchaseResult result = stockStrategy.tryPurchase(dealId, userId, now);
         if (result != PurchaseResult.SUCCESS) {
             throw new TimedealException(ErrorCode.valueOf(result.name()));
         }
-        restoreStockOnRollback(dealId, userId);
-        return orderRepository.save(Order.confirmed(dealId, userId, now));
-    }
-
-    /**
-     * 이 트랜잭션이 롤백되면 재고를 되돌리도록 예약한다. 구매에 성공한 뒤에만 등록하므로 품절·중복 구매로 인한 롤백에는 반응하지 않는다.
-     * INSERT는 커밋 때 실행되어 save() 호출 시점이 아니라 커밋 시점에 실패할 수 있다. 그래서 try/catch가 아니라
-     * 트랜잭션 완료 결과에 반응한다. 커밋 결과를 알 수 없는 경우(STATUS_UNKNOWN)는 되돌리지 않는다.
-     * 실제로 저장됐다면 초과 판매가 되기 때문이다(덜 팔리는 쪽을 택한다).
-     */
-    private void restoreStockOnRollback(long dealId, long userId) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status == STATUS_ROLLED_BACK) {
-                    stockStrategy.restore(dealId, userId);
-                }
-            }
-        });
+        String orderId = UUID.randomUUID().toString();
+        try {
+            pendingOrderStore.save(orderId);
+            orderPublisher.publish(new OrderRequestedEvent(orderId, dealId, userId, now));
+        } catch (RuntimeException e) {
+            log.warn("주문 접수에 실패해 재고를 되돌립니다. orderId={}, dealId={}, userId={}", orderId, dealId, userId, e);
+            stockStrategy.restore(dealId, userId);
+            pendingOrderStore.delete(orderId);
+            throw new TimedealException(ErrorCode.PUBLISH_FAILED);
+        }
+        return orderId;
     }
 }

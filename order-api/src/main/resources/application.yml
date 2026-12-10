@@ -12,6 +12,18 @@ spring:
     redis:
       host: localhost
       port: 6379
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      # 리더와 복제본 모두 저장한 뒤 성공으로 응답한다(로컬은 브로커 1대라 복제본은 없다).
+      acks: all
+      properties:
+        # 네트워크 재시도로 같은 메시지가 두 번 저장되는 것을 브로커가 막는다.
+        enable.idempotence: true
+        # 브로커에 연결할 수 없을 때 send()가 막히는 최대 시간. 기본 60초라 그대로 두면 요청이 1분간 멈춘다.
+        max.block.ms: 3000
   jpa:
     hibernate:
       ddl-auto: update
@@ -22,4 +34,7 @@ spring:
           time_zone: UTC
 
 timedeal:
-  stock-strategy: db
+  stock-strategy: redis-lua
+  kafka:
+    # true: Kafka 저장 확인 후 202 응답. false: 확인 없이 바로 응답(실험용, 발행 실패 시 재고가 복원되지 않는다).
+    await-ack: true

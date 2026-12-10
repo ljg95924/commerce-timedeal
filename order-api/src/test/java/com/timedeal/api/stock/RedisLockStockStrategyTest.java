@@ -6,7 +6,6 @@ import com.timedeal.api.deal.DealService;
 import com.timedeal.api.order.OrderService;
 import com.timedeal.api.support.ErrorCode;
 import com.timedeal.api.support.TimedealException;
-import com.timedeal.common.order.OrderRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,9 +35,6 @@ class RedisLockStockStrategyTest {
 
     @Autowired
     DealService dealService;
-
-    @Autowired
-    OrderRepository orderRepository;
 
     @Autowired
     StringRedisTemplate redis;
@@ -85,7 +81,6 @@ class RedisLockStockStrategyTest {
         assertThat(unexpected).isEmpty();
         assertThat(success.get()).isEqualTo(100);
         assertThat(soldOut.get()).isEqualTo(100);
-        assertThat(orderRepository.countByDealId(dealId)).isEqualTo(100);
         assertThat(redis.opsForValue().get(RedisStockKeys.stock(dealId))).isEqualTo("0");
         assertThat(redis.opsForSet().size(RedisStockKeys.buyers(dealId))).isEqualTo(100);
     }
@@ -131,7 +126,7 @@ class RedisLockStockStrategyTest {
         assertThat(unexpected).isEmpty();
         assertThat(success.get()).isEqualTo(1);
         assertThat(alreadyPurchased.get()).isEqualTo(9);
-        assertThat(orderRepository.countByDealId(dealId)).isEqualTo(1);
+        assertThat(redis.opsForSet().size(RedisStockKeys.buyers(dealId))).isEqualTo(1);
         assertThat(redis.opsForValue().get(RedisStockKeys.stock(dealId))).isEqualTo("99");
     }
 

@@ -10,8 +10,9 @@
 brew install k6                      # 처음 한 번
 docker compose -f infra/docker-compose.yml up -d
 
-# 터미널 1: 방식을 골라 앱 실행 (db | db-pessimistic | redis-lua | redis-lock)
-./gradlew :order-api:bootRun --args='--timedeal.stock-strategy=db'
+# 터미널 1: 방식을 골라 앱 실행 (redis-lua | redis-lock)
+# 0단계 방식(db, db-pessimistic)은 2단계에서 제거했다. 다시 재려면 git checkout stage-0 (또는 stage-1)
+./gradlew :order-api:bootRun --args='--timedeal.stock-strategy=redis-lua'
 
 # 터미널 2
 k6 run -e BASE_URL=http://localhost:8080 loadtest/scenario.js

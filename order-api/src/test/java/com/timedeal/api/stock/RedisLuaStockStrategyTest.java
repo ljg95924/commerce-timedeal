@@ -7,14 +7,11 @@ import com.timedeal.api.order.OrderService;
 import com.timedeal.api.order.PurchaseResult;
 import com.timedeal.api.support.ErrorCode;
 import com.timedeal.api.support.TimedealException;
-import com.timedeal.common.order.OrderRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.Instant;
 import java.util.Queue;
@@ -26,9 +23,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 
 // 테스트 클래스에 @Transactional을 붙이지 않는다. 작업 스레드는 테스트 트랜잭션을 공유하지 않는다.
 @SpringBootTest(properties = "timedeal.stock-strategy=redis-lua")
@@ -45,11 +39,6 @@ class RedisLuaStockStrategyTest {
 
     @Autowired
     StockStrategy stockStrategy;
-
-    // 평소에는 진짜 OrderRepository처럼 동작하고, 필요한 테스트에서만 save가 실패하도록 바꿀 수 있다.
-    // 테스트가 끝나면 Spring이 원래 동작으로 되돌린다.
-    @MockitoSpyBean
-    OrderRepository orderRepository;
 
     @Autowired
     StringRedisTemplate redis;
@@ -95,8 +84,6 @@ class RedisLuaStockStrategyTest {
         assertThat(unexpected).isEmpty();
         assertThat(success.get()).isEqualTo(100);
         assertThat(soldOut.get()).isEqualTo(100);
-        assertThat(orderRepository.countByDealId(dealId)).isEqualTo(100);
-        // Redis 전략에서는 재고의 원본이 Redis다. DB의 remainingQuantity는 처음 값 그대로라 확인하지 않는다.
         assertThat(redis.opsForValue().get(RedisStockKeys.stock(dealId))).isEqualTo("0");
         assertThat(redis.opsForSet().size(RedisStockKeys.buyers(dealId))).isEqualTo(100);
     }
@@ -142,7 +129,7 @@ class RedisLuaStockStrategyTest {
         assertThat(unexpected).isEmpty();
         assertThat(success.get()).isEqualTo(1);
         assertThat(alreadyPurchased.get()).isEqualTo(9);
-        assertThat(orderRepository.countByDealId(dealId)).isEqualTo(1);
+        assertThat(redis.opsForSet().size(RedisStockKeys.buyers(dealId))).isEqualTo(1);
         assertThat(redis.opsForValue().get(RedisStockKeys.stock(dealId))).isEqualTo("99");
     }
 
@@ -172,20 +159,6 @@ class RedisLuaStockStrategyTest {
         stockStrategy.restore(dealId, userId);
         stockStrategy.restore(dealId, userId);
 
-        assertThat(redis.opsForValue().get(RedisStockKeys.stock(dealId))).isEqualTo("100");
-        assertThat(redis.opsForSet().isMember(RedisStockKeys.buyers(dealId), String.valueOf(userId))).isFalse();
-    }
-
-    @Test
-    void DB저장_실패시_Redis_재고와_구매자_복원() {
-        long dealId = createDeal(100);
-        long userId = 1;
-        doThrow(new DataAccessResourceFailureException("DB 장애 흉내")).when(orderRepository).save(any());
-
-        assertThatThrownBy(() -> orderService.order(dealId, userId))
-                .isInstanceOf(DataAccessResourceFailureException.class);
-
-        // Redis에서는 차감이 성공했지만 주문이 저장되지 않았으므로, 재고와 구매자 기록이 되돌아가야 한다.
         assertThat(redis.opsForValue().get(RedisStockKeys.stock(dealId))).isEqualTo("100");
         assertThat(redis.opsForSet().isMember(RedisStockKeys.buyers(dealId), String.valueOf(userId))).isFalse();
     }

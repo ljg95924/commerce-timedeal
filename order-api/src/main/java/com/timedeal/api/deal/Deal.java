@@ -20,6 +20,8 @@ public class Deal {
 
     private int totalQuantity;
 
+    // 0단계(DB 전략)에서 쓰던 컬럼. 지금은 재고 원본이 Redis라 처음 값 그대로 남는다.
+    // 필드를 지우면 기존 테이블의 NOT NULL 컬럼에 값이 안 들어가 INSERT가 실패하므로 남겨 둔다.
     private int remainingQuantity;
 
     private Instant startAt;
@@ -39,14 +41,6 @@ public class Deal {
         return !now.isBefore(startAt);
     }
 
-    public boolean isSoldOut() {
-        return remainingQuantity <= 0;
-    }
-
-    public void decreaseQuantity() {
-        remainingQuantity--;
-    }
-
     public Long getId() {
         return id;
     }
@@ -61,10 +55,6 @@ public class Deal {
 
     public int getTotalQuantity() {
         return totalQuantity;
-    }
-
-    public int getRemainingQuantity() {
-        return remainingQuantity;
     }
 
     public Instant getStartAt() {

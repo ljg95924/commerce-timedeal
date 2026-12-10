@@ -16,9 +16,10 @@ public class OrderController {
         this.orderService = orderService;
     }
 
+    /** 202: 접수만 됐고 아직 확정 전이다. 확정 여부는 주문 ID로 나중에 조회한다. */
     @PostMapping("/deals/{dealId}/orders")
-    @ResponseStatus(HttpStatus.CREATED)
+    @ResponseStatus(HttpStatus.ACCEPTED)
     public OrderResponse order(@PathVariable long dealId, @UserId long userId) {
-        return OrderResponse.from(orderService.order(dealId, userId));
+        return OrderResponse.pending(orderService.order(dealId, userId));
     }
 }
